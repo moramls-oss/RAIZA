@@ -1,0 +1,804 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RAÍZA | Plaza pública</title>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden}
+body{font-family:Arial,sans-serif;background:#b5c6ce}
+canvas{display:block}
+
+#brand{
+ position:fixed;top:23px;left:28px;z-index:2;
+ color:#405b52;font-size:24px;font-weight:800;
+ letter-spacing:5px
+}
+#brand small{
+ display:block;font-size:9px;letter-spacing:2px;margin-top:6px
+}
+#caption{
+ position:fixed;bottom:25px;left:50%;
+ transform:translateX(-50%);
+ padding:13px 23px;border-radius:30px;
+ background:rgba(244,241,231,.91);
+ color:#40574e;font-size:12px;
+ z-index:2
+}
+#loading{
+ position:fixed;inset:0;display:grid;place-items:center;
+ background:#b9cbd0;color:#40574e;z-index:10;
+ letter-spacing:3px;font-size:13px;
+ transition:opacity .5s
+}
+</style>
+</head>
+
+<body>
+
+<div id="loading">PREPARANDO PLAZA RAÍZA...</div>
+<div id="brand">RAÍZA<small>BIENESTAR Y ACOMPAÑAMIENTO</small></div>
+<div id="caption">Un espacio público para el bienestar de todos.</div>
+
+<script type="importmap">
+{
+ "imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+ }
+}
+</script>
+
+<script type="module">
+import * as THREE from "three";
+
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color("#b5c6ce");
+scene.fog=new THREE.Fog("#b5c6ce",65,115);
+
+const camera=new THREE.PerspectiveCamera(43,innerWidth/innerHeight,.1,180);
+camera.position.set(0,14,28);
+camera.lookAt(0,2,0);
+
+const renderer=new THREE.WebGLRenderer({
+ antialias:true,
+ powerPreference:"high-performance"
+});
+
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.35));
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=.9;
+renderer.shadowMap.enabled=false;
+
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight("#e1e8e8","#87927f",1.8));
+
+const sun=new THREE.DirectionalLight("#f2d5ad",1.35);
+sun.position.set(-20,25,15);
+scene.add(sun);
+
+const fill=new THREE.DirectionalLight("#c6d6df",.4);
+fill.position.set(18,12,-20);
+scene.add(fill);
+
+
+const mat=(color,roughness=.9)=>
+ new THREE.MeshStandardMaterial({color,roughness});
+
+const M={
+ grass:mat("#879e79"),
+ grass2:mat("#a1ad83"),
+ stone:mat("#cfc8b9"),
+ lightStone:mat("#ded7c8"),
+ darkStone:mat("#b4ad9e"),
+ wood:mat("#927354"),
+ metal:mat("#52645f"),
+ glass:mat("#91b1b5",.5),
+ darkGlass:mat("#526e70",.5),
+ leaf:mat("#557958"),
+ leaf2:mat("#819b6c"),
+ leaf3:mat("#45694e"),
+ white:mat("#eee9dc"),
+ coral:mat("#c98575"),
+ yellow:mat("#d8b66e")
+};
+
+const boxGeo=new THREE.BoxGeometry(1,1,1);
+const sphereGeo=new THREE.SphereGeometry(1,12,10);
+const cylinderGeo=new THREE.CylinderGeometry(1,1,1,12);
+
+function mesh(parent,geo,material,x=0,y=0,z=0){
+ const o=new THREE.Mesh(geo,material);
+ o.position.set(x,y,z);
+ parent.add(o);
+ return o;
+}
+
+function block(parent,x,y,z,w,h,d,material){
+ const o=mesh(parent,boxGeo,material,x,y,z);
+ o.scale.set(w,h,d);
+ return o;
+}
+
+function ball(parent,x,y,z,sx,sy,sz,material){
+ const o=mesh(parent,sphereGeo,material,x,y,z);
+ o.scale.set(sx,sy,sz);
+ return o;
+}
+
+function cylinder(parent,x,y,z,r1,r2,h,material){
+ const o=mesh(parent,cylinderGeo,material,x,y,z);
+ o.scale.set(r1,h,r2);
+ return o;
+}
+
+function ground(x,z,w,d,material,y=0){
+ const o=mesh(scene,new THREE.PlaneGeometry(w,d),material,x,y,z);
+ o.rotation.x=-Math.PI/2;
+ return o;
+}
+
+
+ground(0,0,110,110,M.grass,-.12);
+ground(0,0,48,44,M.stone,0);
+ground(0,0,13,48,M.lightStone,.012);
+ground(0,0,48,9,M.lightStone,.014);
+ground(-20,0,5,44,M.lightStone,.01);
+ground(20,0,5,44,M.lightStone,.01);
+
+for(let x=-22;x<=22;x+=4){
+ block(scene,x,.018,0,.025,.012,42,M.darkStone);
+}
+for(let z=-20;z<=20;z+=4){
+ block(scene,0,.02,z,46,.012,.025,M.darkStone);
+}
+
+
+function building(x,z,w,h,d,color,accent){
+ const g=new THREE.Group();
+ scene.add(g);
+
+ block(g,0,h/2,0,w,h,d,mat(color));
+ block(g,0,h+.12,0,w+.35,.25,d+.35,M.white);
+ block(g,0,h-.3,d/2+.06,w,.12,.12,mat(accent));
+
+ const columns=Math.max(2,Math.floor(w/3));
+
+ for(let c=0;c<columns;c++){
+  const px=-w/2+(c+.5)*w/columns;
+
+  for(let r=0;r<Math.floor(h/3);r++){
+   const py=1.7+r*2.5;
+   block(g,px,py,d/2+.07,w/columns*.65,1.45,.08,M.darkGlass);
+   block(g,px,py,d/2+.12,w/columns*.56,1.3,.025,M.glass);
+  }
+ }
+
+ for(let c=0;c<=columns;c++){
+  const px=-w/2+c*w/columns;
+  block(g,px,h/2,d/2+.12,.07,h-.25,.08,M.white);
+ }
+
+ block(g,0,1.15,d/2+.14,1.5,2.3,.12,M.darkGlass);
+ g.position.set(x,0,z);
+}
+
+building(-19,-23,15,14,9,"#d5b9a3","#b77e70");
+building(0,-27,19,17,10,"#dfcfad","#b99968");
+building(20,-23,15,13,9,"#aec8bc","#739c8d");
+building(-25,8,12,11,9,"#d7b3b1","#b77e83");
+building(25,8,13,12,9,"#b4c2d2","#7e9bb2");
+
+
+function storefront(x,z,w,color,awningColor,label){
+ const g=new THREE.Group();
+ scene.add(g);
+
+ block(g,0,2,0,w,4,1,mat(color));
+ block(g,0,1.7,.55,w*.8,2.5,.08,M.darkGlass);
+ block(g,0,1.7,.61,w*.73,2.3,.025,M.glass);
+ block(g,0,3.5,.8,w*1.02,.32,.9,mat(awningColor));
+
+ const sign=document.createElement("canvas");
+ sign.width=512;
+ sign.height=128;
+ const c=sign.getContext("2d");
+ c.fillStyle=color;
+ c.font="bold 54px Arial";
+ c.textAlign="center";
+ c.fillText(label,256,82);
+
+ const texture=new THREE.CanvasTexture(sign);
+ texture.colorSpace=THREE.SRGBColorSpace;
+
+ mesh(g,new THREE.PlaneGeometry(w*.55,.3),
+  new THREE.MeshBasicMaterial({map:texture}),
+  0,4.1,.23
+ );
+
+ g.position.set(x,0,z);
+}
+
+storefront(-28,-9,7,"#d9bda5","#bd8777","CAFÉ");
+storefront(28,-9,7,"#b8cec4","#789e91","LOCAL");
+storefront(-29,1,6,"#dfcea5","#c6a36c","TIENDA");
+storefront(29,1,6,"#c8bed5","#9787a9","ESPACIO");
+
+
+const movingTrees=[];
+
+function tree(x,z,s=1){
+ const g=new THREE.Group();
+ scene.add(g);
+
+ cylinder(g,0,1.2*s,0,.2*s,.15*s,2.4*s,mat("#795f49"));
+
+ const crown=new THREE.Group();
+ g.add(crown);
+
+ ball(crown,0,3*s,0,1.05*s,1*s,.85*s,M.leaf);
+ ball(crown,-.6*s,3.05*s,0,.7*s,.7*s,.65*s,M.leaf2);
+ ball(crown,.6*s,3.1*s,0,.72*s,.75*s,.68*s,M.leaf3);
+ ball(crown,0,3.65*s,0,.7*s,.65*s,.65*s,M.leaf2);
+
+ g.position.set(x,0,z);
+ movingTrees.push({crown,phase:x*.3+z});
+}
+
+[
+ [-17,-12,1.2],[-20,14,1.3],[-12,18,1],
+ [17,-13,1.2],[21,14,1.3],[12,19,1],
+ [-31,-18,1.25],[31,-18,1.2],
+ [-31,17,1.25],[31,18,1.2],
+ [-7,-23,1],[8,-23,1]
+].forEach(p=>tree(...p));
+
+
+function garden(x,z,w,d){
+ const g=new THREE.Group();
+ scene.add(g);
+
+ block(g,0,.18,0,w,.36,d,mat("#91a77d"));
+
+ for(let i=0;i<9;i++){
+  const px=-w*.4+i*w*.1;
+  ball(g,px,.58,0,.18,.27,.18,i%2?M.leaf:M.leaf2);
+ }
+
+ g.position.set(x,0,z);
+}
+
+garden(-13,0,5,2);
+garden(13,0,5,2);
+garden(-11,20,6,2);
+garden(11,20,6,2);
+garden(-24,0,3,5);
+garden(24,0,3,5);
+garden(-20,-6,4,2);
+garden(20,-6,4,2);
+
+
+function planter(x,z,color,size=1){
+ const g=new THREE.Group();
+ scene.add(g);
+
+ cylinder(g,0,.35*size,0,.42*size,.32*size,.7*size,mat(color));
+
+ for(let i=0;i<5;i++){
+  const a=i*Math.PI*2/5;
+  ball(g,Math.cos(a)*.2*size,.85*size,
+   Math.sin(a)*.2*size,.2*size,.3*size,.2*size,
+   i%2?M.leaf:M.leaf2);
+ }
+
+ g.position.set(x,0,z);
+}
+
+[
+ [-7,10,"#c58c78"],[7,10,"#87a9ac"],
+ [-7,-11,"#c58c8c"],[7,-11,"#c5aa73"],
+ [-22,-4,"#c58c8c"],[22,-4,"#87a9ac"],
+ [-5,22,"#c5aa73"],[5,22,"#c58c8c"]
+].forEach(p=>planter(...p));
+
+
+function bench(x,z,rotation=0){
+ const g=new THREE.Group();
+ scene.add(g);
+
+ for(let i=0;i<3;i++){
+  block(g,0,.65,-.17+i*.15,2.5,.12,.12,M.wood);
+ }
+
+ for(let i=0;i<3;i++){
+  block(g,0,1+i*.2,-.4,2.5,.12,.1,M.wood);
+ }
+
+ for(const side of [-1,1]){
+  block(g,side*1,.35,0,.13,.65,.13,M.metal);
+ }
+
+ g.position.set(x,0,z);
+ g.rotation.y=rotation;
+}
+
+bench(-10,6,Math.PI/2);
+bench(10,6,Math.PI/2);
+bench(-17,0,0);
+bench(17,0,0);
+bench(-10,-15,Math.PI/2);
+bench(10,-15,Math.PI/2);
+
+
+function lamp(x,z){
+ const g=new THREE.Group();
+ scene.add(g);
+
+ cylinder(g,0,2,0,.07,.07,4,M.metal);
+ block(g,0,4.1,0,.7,.22,.55,M.metal);
+ block(g,0,4.27,0,.5,.16,.4,mat("#e5d6b6"));
+
+ g.position.set(x,0,z);
+}
+
+[
+ [-8,-7],[8,-7],[-20,5],[20,5],
+ [-8,17],[8,17],[-23,-17],[23,-17]
+].forEach(p=>lamp(...p));
+
+
+const fountainAnimations=[];
+
+function fountain(x,z){
+ const g=new THREE.Group();
+ scene.add(g);
+
+ cylinder(g,0,.25,0,3.4,3.4,.45,mat("#b5c1b9"));
+ cylinder(g,0,.51,0,2.85,2.85,.09,mat("#80aeb5"));
+ cylinder(g,0,.95,0,.7,.7,.85,mat("#d6d0c1"));
+ cylinder(g,0,1.55,0,.95,.95,.13,mat("#b5c1b9"));
+
+ const jet=cylinder(g,0,2.05,0,.08,.08,.9,mat("#a8c9ca"));
+
+ g.position.set(x,0,z);
+ fountainAnimations.push({jet,phase:x});
+}
+
+fountain(-17,21);
+fountain(17,21);
+
+
+const station=new THREE.Group();
+scene.add(station);
+
+block(station,0,.25,0,5.8,.5,2.3,mat("#aebfb2"));
+block(station,0,.53,0,5.45,.12,2.05,M.white);
+block(station,0,2.45,0,4.6,3.8,1.05,mat("#e8e5da"));
+block(station,0,2.6,.56,4.15,3.15,.15,mat("#405e52"));
+
+const canvas=document.createElement("canvas");
+canvas.width=1000;
+canvas.height=750;
+const ctx=canvas.getContext("2d");
+
+function drawInterface(){
+ ctx.fillStyle="#f2f0e8";
+ ctx.fillRect(0,0,1000,750);
+
+ ctx.fillStyle="#405e52";
+ ctx.font="bold 68px Arial";
+ ctx.fillText("RAÍZA",70,95);
+
+ ctx.fillStyle="#849187";
+ ctx.font="23px Arial";
+ ctx.fillText("BIENESTAR Y ACOMPAÑAMIENTO",75,140);
+
+ ctx.fillStyle="#d9ded5";
+ ctx.fillRect(70,165,860,3);
+
+ ctx.fillStyle="#344d44";
+ ctx.font="bold 44px Arial";
+ ctx.fillText("¿Cómo te encuentras?",70,245);
+
+ ctx.fillStyle="#74847a";
+ ctx.font="26px Arial";
+ ctx.fillText("Estamos aquí para acompañarte.",70,295);
+
+ const options=[
+  ["01","Necesito orientación","#e1e9df","#66836e"],
+  ["02","Quiero cuidar mi bienestar","#eee7d8","#b49a68"],
+  ["03","Buscar apoyo cercano","#dfe8e8","#6e9196"]
+ ];
+
+ options.forEach((o,i)=>{
+  const y=340+i*105;
+
+  ctx.fillStyle=o[2];
+  ctx.beginPath();
+  ctx.roundRect(70,y,860,82,15);
+  ctx.fill();
+
+  ctx.fillStyle=o[3];
+  ctx.font="bold 27px Arial";
+  ctx.fillText(o[0],100,y+51);
+
+  ctx.fillStyle="#40574d";
+  ctx.font="bold 29px Arial";
+  ctx.fillText(o[1],165,y+51);
+ });
+
+ ctx.fillStyle="#87958c";
+ ctx.font="20px Arial";
+ ctx.fillText("Un espacio gratuito y accesible para todos.",70,700);
+}
+
+drawInterface();
+
+const texture=new THREE.CanvasTexture(canvas);
+texture.colorSpace=THREE.SRGBColorSpace;
+
+mesh(station,new THREE.PlaneGeometry(3.85,2.9),
+ new THREE.MeshBasicMaterial({map:texture}),
+ 0,2.6,.65);
+
+block(station,0,4.45,0,5.1,.2,1.4,mat("#adbdaf"));
+block(station,0,4.47,.72,3.6,.06,.12,mat("#c58e7d"));
+
+station.position.set(0,0,0);
+
+
+function stationPlant(x,z,color){
+ cylinder(station,x,.25,z,.35,.28,.5,mat(color));
+ ball(station,x,.75,z,.3,.4,.3,M.leaf2);
+ ball(station,x-.2,.68,z+.1,.2,.28,.2,M.leaf);
+ ball(station,x+.2,.7,z-.1,.2,.28,.2,M.leaf);
+}
+
+stationPlant(-2.8,.1,"#c58e7d");
+stationPlant(2.8,.1,"#87a99a");
+
+
+const observer=new THREE.Group();
+scene.add(observer);
+
+const observerSkin=mat("#d6a17e");
+const observerHair=mat("#49352e");
+const observerShirt=mat("#829b91");
+const observerPants=mat("#52616a");
+const observerShoes=mat("#514b46");
+
+capsule(observer,0,1.2,0,.27,.45,observerShirt);
+
+cylinder(observer,0,1.66,0,.09,.085,.18,observerSkin);
+ball(observer,0,1.93,0,.23,.23,.23,observerSkin);
+
+ball(observer,0,2.04,-.025,.235,.17,.235,observerHair);
+ball(observer,0,1.91,-.12,.19,.19,.15,observerHair);
+
+const observerArms=[];
+
+for(const side of [-1,1]){
+ const arm=new THREE.Group();
+ arm.position.set(side*.32,1.48,0);
+ observer.add(arm);
+
+ capsule(arm,0,-.28,0,.105,.32,observerShirt);
+ ball(arm,0,-.59,.015,.09,.09,.09,observerSkin);
+ observerArms.push(arm);
+}
+
+for(const side of [-1,1]){
+ const leg=new THREE.Group();
+ leg.position.set(side*.14,.88,0);
+ observer.add(leg);
+
+ capsule(leg,0,-.27,0,.12,.35,observerPants);
+ ball(leg,0,-.57,.08,.14,.073,.2,observerShoes);
+}
+
+observer.position.set(3.1,0,2.1);
+observer.rotation.y=-2.16;
+observer.scale.setScalar(1.05);
+
+
+const banners=[];
+
+function banner(x,z,color){
+ const g=new THREE.Group();
+ scene.add(g);
+
+ cylinder(g,0,1.65,0,.035,.035,3.3,M.wood);
+
+ const cloth=mesh(g,new THREE.PlaneGeometry(.85,.65),
+  mat(color),.42,2.65,0);
+
+ banners.push({cloth,phase:x+z});
+ g.position.set(x,0,z);
+}
+
+banner(-23,-5,"#c98575");
+banner(23,-5,"#d4b66e");
+banner(-23,12,"#86a9b5");
+banner(23,12,"#9c8bab");
+
+
+const walkers=[];
+
+const skinColors=["#d6a17e","#e5b895","#bd896d","#e2c09e","#a96f54"];
+const hairColors=["#49352e","#302b29","#75503a","#332b27","#8a6346"];
+const shirtColors=[
+ "#829b91","#b87d70","#7895ae","#c6a76f",
+ "#9988a7","#d0b9a5","#718c7d","#c58e91"
+];
+const pantsColors=[
+ "#52616a","#626b57","#6b5b54","#4c5964",
+ "#827565","#465b54"
+];
+
+const skins=skinColors.map(c=>mat(c));
+const hairs=hairColors.map(c=>mat(c));
+const shirts=shirtColors.map(c=>mat(c));
+const pants=pantsColors.map(c=>mat(c));
+const shoes=mat("#514b46");
+
+function capsule(parent,x,y,z,radius,length,material){
+ const geo=new THREE.CapsuleGeometry(radius,length,3,6);
+ return mesh(parent,geo,material,x,y,z);
+}
+
+function createPerson(config){
+ const person=new THREE.Group();
+ scene.add(person);
+
+ const skin=skins[config.skin%skins.length];
+ const hair=hairs[config.hair%hairs.length];
+ const shirt=shirts[config.shirt%shirts.length];
+ const trouser=pants[config.pants%pants.length];
+
+ const body=new THREE.Group();
+ person.add(body);
+
+ capsule(body,0,1.2,0,.27,.45,shirt);
+ cylinder(body,0,1.66,0,.09,.085,.18,skin);
+ ball(body,0,1.93,0,.23,.23,.23,skin);
+
+ ball(body,0,2.04,-.025,.235,.17,.235,hair);
+ ball(body,0,1.91,-.12,.19,.19,.15,hair);
+
+ const arms=[];
+
+ for(const side of [-1,1]){
+  const arm=new THREE.Group();
+  arm.position.set(side*.32,1.48,0);
+  body.add(arm);
+
+  capsule(arm,0,-.28,0,.105,.32,shirt);
+  ball(arm,0,-.59,.015,.09,.09,.09,skin);
+  arms.push(arm);
+ }
+
+ const legs=[];
+
+ for(const side of [-1,1]){
+  const leg=new THREE.Group();
+  leg.position.set(side*.14,.88,0);
+  body.add(leg);
+
+  capsule(leg,0,-.27,0,.12,.35,trouser);
+  ball(leg,0,-.57,.08,.14,.073,.2,shoes);
+  legs.push(leg);
+ }
+
+ if(config.backpack){
+  block(body,0,1.2,-.27,.42,.55,.2,mat(config.backpack));
+ }
+
+ if(config.longHair){
+  ball(body,0,1.78,-.13,.19,.22,.12,hair);
+ }
+
+ person.scale.setScalar(config.scale||1);
+
+ const curve=new THREE.CatmullRomCurve3(
+  config.path.map(p=>new THREE.Vector3(p[0],0,p[1])),
+  true,
+  "catmullrom",
+  .35
+ );
+
+ walkers.push({
+  person,body,arms,legs,curve,
+  speed:config.speed||1,
+  progress:config.offset||0,
+  lane:config.lane||0,
+  distance:0,
+  rotation:0,
+  initialized:false,
+  previous:new THREE.Vector3()
+ });
+
+ return person;
+}
+
+
+const pathA=[
+ [-13,12],[-8,12],[-2,12],[5,12],
+ [11,10],[13,5],[13,-3],[9,-11],
+ [3,-12],[-5,-12],[-12,-8],[-14,-2],[-14,6]
+];
+
+const pathB=[
+ [13,12],[8,12],[2,12],[-5,12],
+ [-11,10],[-13,5],[-13,-3],[-9,-11],
+ [-3,-12],[5,-12],[12,-8],[14,-2],[14,6]
+];
+
+const pathC=[
+ [-15,4],[-12,1],[-9,-2],[-5,-4],
+ [0,-4],[5,-4],[9,-2],[12,1],
+ [15,4],[12,7],[8,8]
+];
+
+const pathD=[
+ [14,-10],[10,-12],[5,-13],[0,-13],
+ [-5,-13],[-10,-11],[-14,-8],[-15,-3],
+ [-12,1],[-8,3]
+];
+
+
+createPerson({skin:0,hair:0,shirt:0,pants:0,scale:1,path:pathA,speed:1.05,offset:0});
+createPerson({skin:2,hair:1,shirt:1,pants:1,scale:.94,path:pathB,speed:.95,offset:.35});
+createPerson({skin:1,hair:2,shirt:2,pants:2,scale:1.04,path:pathC,speed:.85,offset:.2});
+createPerson({skin:3,hair:3,shirt:3,pants:3,scale:.92,path:pathD,speed:1.05,offset:.55,backpack:"#9b806b"});
+createPerson({skin:4,hair:4,shirt:4,pants:4,scale:1.02,path:pathA,speed:.9,offset:.7,longHair:true});
+createPerson({skin:1,hair:0,shirt:5,pants:0,scale:.88,path:pathB,speed:1.1,offset:.8,backpack:"#82958a"});
+createPerson({skin:2,hair:2,shirt:6,pants:1,scale:1.05,path:pathD,speed:.9,offset:.2});
+createPerson({skin:0,hair:3,shirt:7,pants:2,scale:.95,path:pathC,speed:.82,offset:.65,longHair:true});
+
+const couplePath=[
+ [-9,14],[-5,14],[0,14],[5,14],[9,12],
+ [11,8],[11,4],[8,1],[4,0]
+];
+
+createPerson({skin:1,hair:1,shirt:2,pants:0,scale:.98,path:couplePath,speed:.8,offset:0,lane:-.38});
+createPerson({skin:3,hair:0,shirt:1,pants:3,scale:1.02,path:couplePath,speed:.8,offset:0,lane:.38});
+
+const sidePath=[
+ [-20,10],[-18,7],[-17,3],[-17,-2],
+ [-19,-6],[-22,-8],[-24,-5],[-24,0]
+];
+
+createPerson({skin:2,hair:4,shirt:3,pants:1,scale:1,path:sidePath,speed:.85,offset:0});
+
+
+const clock=new THREE.Clock();
+
+function smoothAngle(current,target,amount){
+ const diff=Math.atan2(Math.sin(target-current),Math.cos(target-current));
+ return current+diff*amount;
+}
+
+function updateWalkers(delta){
+ for(const w of walkers){
+  const length=w.curve.getLength();
+  w.progress=(w.progress+w.speed*delta/length)%1;
+
+  const position=w.curve.getPointAt(w.progress);
+  const tangent=w.curve.getTangentAt(w.progress).normalize();
+
+  const normal=new THREE.Vector3(tangent.z,0,-tangent.x);
+  position.addScaledVector(normal,w.lane);
+
+  w.person.position.set(position.x,0,position.z);
+
+  const target=Math.atan2(tangent.x,tangent.z);
+
+  if(!w.initialized){
+   w.rotation=target;
+   w.person.rotation.y=target;
+   w.initialized=true;
+  }else{
+   w.rotation=smoothAngle(w.rotation,target,1-Math.exp(-delta*5));
+   w.person.rotation.y=w.rotation;
+  }
+
+  const moved=w.previous.distanceTo(position);
+  w.distance+=moved;
+  w.previous.copy(position);
+
+  const walk=w.distance*7.2;
+  const step=Math.sin(walk);
+  const opposite=Math.sin(walk+Math.PI);
+
+  w.legs[0].rotation.x=step*.48;
+  w.legs[1].rotation.x=opposite*.48;
+  w.arms[0].rotation.x=-step*.3;
+  w.arms[1].rotation.x=-opposite*.3;
+  w.body.position.y=Math.abs(Math.sin(walk*2))*.025;
+  w.body.rotation.z=Math.sin(walk)*.018;
+ }
+}
+
+const cameraStart=new THREE.Vector3(0,14,28);
+const cameraEnd=new THREE.Vector3(0,4.2,7.2);
+
+const lookStart=new THREE.Vector3(0,2,0);
+const lookEnd=new THREE.Vector3(0,2.65,.5);
+
+const cameraDuration=12;
+let elapsed=0;
+
+function easeInOut(t){
+ return t<.5
+  ?4*t*t*t
+  :1-Math.pow(-2*t+2,3)/2;
+}
+
+function updateCamera(){
+ const progress=Math.min(elapsed/cameraDuration,1);
+ const smooth=easeInOut(progress);
+
+ camera.position.lerpVectors(cameraStart,cameraEnd,smooth);
+
+ const target=new THREE.Vector3().lerpVectors(
+  lookStart,
+  lookEnd,
+  smooth
+ );
+
+ camera.lookAt(target);
+}
+
+
+function animate(){
+ requestAnimationFrame(animate);
+
+ const delta=Math.min(clock.getDelta(),.04);
+ elapsed+=delta;
+
+ updateCamera();
+
+ for(const item of movingTrees){
+  item.crown.rotation.z=Math.sin(elapsed*.4+item.phase)*.012;
+ }
+
+ for(const item of fountainAnimations){
+  item.jet.scale.y=1+Math.sin(elapsed*2+item.phase)*.05;
+ }
+
+ for(const item of banners){
+  item.cloth.rotation.y=Math.sin(elapsed*.7+item.phase)*.045;
+ }
+
+ updateWalkers(delta);
+
+ renderer.render(scene,camera);
+}
+
+animate();
+
+
+window.addEventListener("resize",()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.35));
+});
+
+
+setTimeout(()=>{
+ const loading=document.getElementById("loading");
+ loading.style.opacity="0";
+ setTimeout(()=>loading.remove(),550);
+},500);
+
+</script>
+</body>
+</html>
